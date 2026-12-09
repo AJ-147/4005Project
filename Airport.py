@@ -1,5 +1,3 @@
-#airport flow
-
 import simpy
 import numpy as np
 import Configuration
@@ -14,43 +12,50 @@ from Passenger import (
 
 class AirportSim:
 
-    def __init__(self, seed=Configuration.RANDOM_SEED):
+    def __init__(
+            self,
+            seed=Configuration.RANDOM_SEED,
+            business_checkin_counters=Configuration.BUSINESS_CHECKIN_COUNTERS,
+            commuter_checkin_counters=Configuration.COACH_CHECKIN_COUNTERS,
+            business_security_lanes=Configuration.BUSINESS_SECURITY_LANES,
+            coach_security_lanes=Configuration.COACH_SECURITY_LANES,
+            commuter_flight_interval=Configuration.COMMUTER_FLIGHT_INTERVAL
+    ):
 
-        # Simulation environment
         self.env = simpy.Environment()
 
-        # Random number generator
         self.rand = np.random.default_rng(seed)
 
-        # Unique passenger IDs
+        self.business_checkin_counters = business_checkin_counters
+        self.commuter_checkin_counters = commuter_checkin_counters
+        self.business_security_lanes = business_security_lanes
+        self.coach_security_lanes = coach_security_lanes
+        self.commuter_flight_interval = commuter_flight_interval
+
         self.next_passenger_id = 1
 
-        # Check-in resources
         self.business_checkin = simpy.Resource(
             self.env,
-            capacity=Configuration.BUSINESS_CHECKIN_COUNTERS
+            capacity=self.business_checkin_counters
         )
 
         self.coach_checkin = simpy.Resource(
             self.env,
-            capacity=Configuration.COACH_CHECKIN_COUNTERS
+            capacity=self.commuter_checkin_counters
         )
 
-        # Security resources
         self.business_security = simpy.Resource(
             self.env,
-            capacity=Configuration.BUSINESS_SECURITY_LANES
+            capacity=self.business_security_lanes
         )
 
         self.coach_security = simpy.Resource(
             self.env,
-            capacity=Configuration.COACH_SECURITY_LANES
+            capacity=self.coach_security_lanes
         )
 
-        # Commuter gate waiting pool
         self.commuter_gate_queue = []
 
-        # Performance measures
         self.checkin_waits = {
             "business": [],
             "coach": []
@@ -81,21 +86,18 @@ class AirportSim:
             "coach": 0
         }
 
-        # Financial measures
         self.ticket_revenue = 0
         self.refunds = 0
 
         self.commuter_operating_cost = 0
         self.provincial_operating_cost = 0
 
-        # Passenger outcomes
         self.provincial_boarded = 0
         self.provincial_missed = 0
 
         self.commuter_boarded = 0
         self.commuter_left_behind = 0
 
-        # Queue length monitoring
         self.current_checkin_queue = {
             "business": 0,
             "coach": 0
@@ -121,11 +123,9 @@ class AirportSim:
             "security": {"business": 0, "coach": 0}
         }
 
-        #track where prov passengers go
         self.provincial_generated = 0
         self.provincial_arrived = 0
         self.provincial_completed = 0
-        # Track provincial passengers by their scheduled flight
         self.provincial_passengers_by_flight = {}
 
     def new_passenger_id(self):
@@ -175,9 +175,6 @@ class AirportSim:
 
         passenger_class = passenger.ticket_class
 
-        # ----------------------------------------------
-        #station 1: check-in
-
         if passenger_class == "business":
             resource = self.business_checkin
         else:
@@ -214,9 +211,6 @@ class AirportSim:
 
         resource.release(checkin_request)
 
-        # -----------------------------------------------------------------
-        #station 2: security
-
         if passenger_class == "business":
             resource = self.business_security
         else:
@@ -250,19 +244,12 @@ class AirportSim:
 
         resource.release(security_request)
 
-        # ----------------------------------------------------------------------
-        #station 3: gate
-
         if passenger.passenger_type == "provincial":
-            # Passenger has finished check-in and security. Their boarding outcome was already determined at departure.
             self.provincial_completed += 1
 
         else:
             passenger.gate_arrival = self.env.now
             self.commuter_gate_queue.append(passenger)
-
-    # -------------------------------------------------------------
-    #commuter arrivals
 
     def commuter_arrivals(self):
 
@@ -293,9 +280,6 @@ class AirportSim:
             self.env.process(self.process_passenger(passenger))
 
 
-    # ------------------------------------------------------------------------------
-    # provincial passengers
-
     def create_provincial_passenger(
             self, ticket_class, departure_time, ticket_price, lead_time
     ):
@@ -321,11 +305,9 @@ class AirportSim:
             flight_departure=departure_time,
             lead_time=lead_time
         )
-        #trackign passengers
         self.provincial_generated += 1
         self.provincial_arrived += 1
 
-        # Registering passenger with their scheduled flight
         if departure_time not in self.provincial_passengers_by_flight:
             self.provincial_passengers_by_flight[departure_time] = []
 
@@ -386,24 +368,18 @@ class AirportSim:
 
             departure_time += Configuration.PROVINCIAL_FLIGHT_INTERVAL
 
-    # ----------------------------------------------------------------------
-    #commuter flight departures
-
     def commuter_flight_schedule(self):
 
         yield self.env.timeout(Configuration.COMMUTER_FIRST_DEPARTURE)
 
         while self.env.now < Configuration.SIMULATION_TIME:
 
-            # Small delay to allow passengers completing security
-            # at this exact timestamp to enter the gate queue.
             yield self.env.timeout(0.000001)
 
             self.commuter_operating_cost += (
                 Configuration.COMMUTER_FLIGHT_COST
             )
 
-            # Board passengers in FIFO order
             self.commuter_gate_queue.sort(
                 key=lambda p: p.gate_arrival
             )
@@ -430,12 +406,9 @@ class AirportSim:
             self.commuter_gate_queue = remaining
 
             yield self.env.timeout(
-                Configuration.COMMUTER_FLIGHT_INTERVAL
+                self.commuter_flight_interval
                 - 0.000001
             )
-
-    # ------------------------------------------------------------------------
-    #running simulation \/
 
     def run(self):
 
@@ -445,7 +418,6 @@ class AirportSim:
 
         self.env.run(until=Configuration.SIMULATION_TIME)
 
-        # Finalize time-weighted queue length calculations
         for station in ["checkin", "security"]:
 
             for passenger_class in ["business", "coach"]:
@@ -459,21 +431,18 @@ class AirportSim:
 
         return self.get_results()
 
-    # -------------------------------------------------------------------
-    #results
-
     def get_results(self):
 
         horizon = Configuration.SIMULATION_TIME
 
         checkin_capacity = {
-            "business": Configuration.BUSINESS_CHECKIN_COUNTERS,
-            "coach": Configuration.COACH_CHECKIN_COUNTERS
+            "business": self.business_checkin_counters,
+            "coach": self.commuter_checkin_counters
         }
 
         security_capacity = {
-            "business": Configuration.BUSINESS_SECURITY_LANES,
-            "coach": Configuration.COACH_SECURITY_LANES
+            "business": self.business_security_lanes,
+            "coach": self.coach_security_lanes
         }
 
         checkin_utilization = {}
@@ -496,8 +465,8 @@ class AirportSim:
                 Configuration.CHECKIN_AGENT_WAGE
                 * horizon / 60
                 * (
-                        Configuration.BUSINESS_CHECKIN_COUNTERS
-                        + Configuration.COACH_CHECKIN_COUNTERS
+                        self.business_checkin_counters
+                        + self.commuter_checkin_counters
                 )
         )
 
@@ -538,7 +507,6 @@ class AirportSim:
             "commuter_boarded": self.commuter_boarded,
             "commuter_left_behind": self.commuter_left_behind,
 
-            #tests
             "provincial_generated": self.provincial_generated,
             "provincial_arrived": self.provincial_arrived,
             "provincial_completed": self.provincial_completed,
@@ -546,7 +514,6 @@ class AirportSim:
 
         }
 
-    #bording decision based on passenger security completion time
     def finalize_provincial_flight(self, departure_time):
         passengers = self.provincial_passengers_by_flight.get(
             departure_time, []
@@ -554,11 +521,9 @@ class AirportSim:
 
         for passenger in passengers:
 
-            # Prevent passengers from being counted more than once
             if passenger.boarded or passenger.missed_flight:
                 continue
 
-            # Passengers who completed security by departure can board
             if (
                     passenger.security_end is not None
                     and passenger.security_end <= departure_time
@@ -572,15 +537,12 @@ class AirportSim:
                 passenger.missed_flight = True
                 self.provincial_missed += 1
 
-                # Apply refund rule
                 if passenger.lead_time >= Configuration.REFUND_LEAD_TIME:
 
                     passenger.refund = passenger.ticket_price
                     self.refunds += passenger.refund
 
-    #
     def provincial_flight_departure(self, departure_time):
-        # Small delay allows security completions at the exact departure timestamp to be recorded first.
         yield self.env.timeout(departure_time - self.env.now + 0.000001)
         self.finalize_provincial_flight(departure_time)
 

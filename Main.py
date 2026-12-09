@@ -1,60 +1,78 @@
-#running the sim
-
 from Airport import AirportSim
 
+import matplotlib.pyplot as plt
 import numpy as np
 import Configuration
 
 
+def run_counter_experiments():
+    counter_values = np.arange(
+        Configuration.MIN_CHECKIN_COUNTERS,
+        Configuration.MAX_CHECKIN_COUNTERS + 1
+    )
+    randomizer = np.random.default_rng(Configuration.RANDOM_SEED)
+    commuter_counters = np.resize(counter_values, Configuration.SIMULATION_RUNS)
+    business_counters = np.resize(counter_values, Configuration.SIMULATION_RUNS)
+    randomizer.shuffle(commuter_counters)
+    randomizer.shuffle(business_counters)
+
+    experiment_results = []
+    for run_index in range(Configuration.SIMULATION_RUNS):
+        sim = AirportSim(
+            seed=Configuration.RANDOM_SEED + run_index,
+            business_checkin_counters=int(business_counters[run_index]),
+            commuter_checkin_counters=int(commuter_counters[run_index])
+        )
+        results = sim.run()
+        experiment_results.append({
+            "run": run_index + 1,
+            "business_counters": sim.business_checkin_counters,
+            "commuter_counters": sim.commuter_checkin_counters,
+            "revenue": results["revenue"]
+        })
+
+    return experiment_results
+
+
+def plot_results(experiment_results):
+    for counter_type, label, filename in [
+        ("commuter_counters", "Commuter check-in counters",
+         "ticket_revenue_by_commuter_counters.png"),
+        ("business_counters", "Business check-in counters",
+         "ticket_revenue_by_business_counters.png")
+    ]:
+        counts = [result[counter_type] for result in experiment_results]
+        revenues = [result["revenue"] for result in experiment_results]
+
+        plt.figure()
+        plt.scatter(counts, revenues)
+        plt.title(f"Ticket Revenue vs. {label}")
+        plt.xlabel(label)
+        plt.ylabel("Ticket revenue ($)")
+        plt.xticks(range(
+            Configuration.MIN_CHECKIN_COUNTERS,
+            Configuration.MAX_CHECKIN_COUNTERS + 1
+        ))
+        plt.grid(True, alpha=0.3)
+        plt.tight_layout()
+        plt.savefig(filename)
+
+    plt.show()
+
+
 def main():
+    experiment_results = run_counter_experiments()
 
-    sim = AirportSim(seed=Configuration.RANDOM_SEED)
+    print("\n========== AIRPORT COUNTER EXPERIMENTS ==========\n")
+    for result in experiment_results:
+        print(
+            f"Run {result['run']:2}: "
+            f"Commuter counters={result['commuter_counters']}, "
+            f"Business counters={result['business_counters']}, "
+            f"Ticket revenue=${result['revenue']:,.2f}"
+        )
 
-    results = sim.run()
-
-    print("\n========== AIRPORT SIMULATION RESULTS ==========\n")
-
-    print("Financial Results")
-    print(f"Ticket Revenue: ${results['revenue']:,.2f}")
-    print(f"Refunds: ${results['refunds']:,.2f}")
-    print(f"Flight Costs: ${results['flight_cost']:,.2f}")
-    print(f"Staffing Costs: ${results['staffing_cost']:,.2f}")
-    print(f"Net Profit: ${results['net_profit']:,.2f}")
-
-    print("\nProvincial Passenger Results")  #---------------------------------------------------------------------
-    print(f"Passengers Boarded: {results['provincial_boarded']}")
-    print(f"Passengers Missed: {results['provincial_missed']}")
-
-    print("\nCommuter Passenger Results")  #---------------------------------------------------------------------
-    print(f"Passengers Boarded: {results['commuter_boarded']}")
-    print(f"Passengers Left Behind: {results['commuter_left_behind']}")
-
-
-    print("\nWaiting Times")  #---------------------------------------------------------------------
-    print("Business Check-in:", np.mean(results["checkin_waits"]["business"]))
-    print("Coach Check-in:", np.mean(results["checkin_waits"]["coach"]))
-    print("Business Security:", np.mean(results["security_waits"]["business"]))
-    print("Coach Security:", np.mean(results["security_waits"]["coach"]))
-    print("Commuter Gate:", np.mean(results["commuter_gate_waits"]))
-
-    print("\nResource Utilization") #---------------------------------------------------------------------
-    print("Check-in:", results['checkin_utilization'])
-    print("Security:", results['security_utilization'])
-
-    print("\nAverage Queue Lengths")   #---------------------------------------------------------------------
-
-    print(results['mean_queue_lengths'])
-
-    print("\nMaximum Queue Lengths")  #---------------------------------------------------------------------
-
-    print("Check-in:", results['max_checkin_queue'])
-    print("Security:", results['max_security_queue'])
-
-
-    print("\nPROVINCIAL PASSENGER VERIFICATION")  #---------------------------------
-    print("Generated:", results["provincial_generated"])
-    print("Arrived:", results["provincial_arrived"])
-    print("Completed processing:", results["provincial_completed"])
+    plot_results(experiment_results)
 
 
 if __name__ == "__main__":

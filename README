@@ -9,6 +9,24 @@ It is designed to evaluate airport resource utilization, passenger waiting times
 
 The simulation is implemented in Python using SimPy and NumPy.
 
+Install dependencies with `pip install -r requirements.txt`, then run
+`python Main.py` to execute ten counter scenarios. Each scenario uses 1–5
+business and commuter (coach) check-in counters. The program prints each
+scenario's revenue and displays two scatter plots, also saved as
+`ticket_revenue_by_commuter_counters.png` and
+`ticket_revenue_by_business_counters.png` in the current directory.
+Ticket revenue is recorded when passengers arrive, so counter capacity does
+not directly affect revenue; plotted differences also reflect random passenger
+generation between runs.
+
+For configurable policy experiments, edit the run count and ranges at the top
+of `PolicyExperiment.py`, then run `python PolicyExperiment.py`. It varies
+check-in staffing and class allocation, security lane count and allocation,
+and commuter flight frequency while keeping seats per flight at the configured
+value. Allocation ranges are decimal shares (for example, `0.2` means 20%).
+Each run is saved as its own JSON file, with a combined CSV summary and policy
+comparison graph in a new `policy_experiment_results` folder.
+
 ## Simulation Duration
 
 - Simulation period: 7 days
@@ -125,10 +143,12 @@ The simulation records:
 ## Project Structure
 
 - `Configuration.py` - Simulation parameters and assumptions.
+- `PolicyExperiment.py` - Configurable multi-run policy experiment.
 - `Passenger.py` - Passenger class and random service-time generation.
-- `airport.py` - Airport simulation and passenger processing logic.
-- `main.py` - Runs the simulation and displays results.
-- `test_airport.py` - Automated tests for provincial flight outcomes.
+- `Airport.py` - Airport simulation and passenger processing logic.
+- `Main.py` - Runs the counter experiment and plots ticket revenue.
+- `Test.py` - Automated tests for simulation behavior.
+- `requirements.txt` - Python package dependencies.
 
 ## Assumptions and Limitations
 

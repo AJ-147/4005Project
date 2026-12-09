@@ -17,20 +17,16 @@ class Passenger:
 
         self.passenger_id = passenger_id
 
-        # passenger info
         self.passenger_type = passenger_type
         self.ticket_class = ticket_class
 
-        # arrival and flight info
         self.arrival_time = arrival_time
         self.flight_departure = flight_departure
         self.lead_time = lead_time
 
-        # baggage and ticket info
         self.ticket_price = ticket_price
         self.num_bags = num_bags
 
-        # station timestamps
         self.checkin_start = None
         self.checkin_end = None
 
@@ -39,12 +35,10 @@ class Passenger:
 
         self.gate_arrival = None
 
-        # final passenger outcome
         self.boarded = False
         self.missed_flight = False
         self.refund = 0
 
-#gen num of checked bags
 def gen_checked_bags(rand, passenger_type):
     u = rand.random()
 
@@ -69,7 +63,6 @@ def gen_checked_bags(rand, passenger_type):
     else:
         raise ValueError("Unknown passenger type")
 
-#generate provincial arrival times
 def gen_provincial_arrival_lead_time(rand):
     mean = Configuration.PROVINCIAL_ARRIVAL_MEAN
 
@@ -90,7 +83,6 @@ def gen_provincial_arrival_lead_time(rand):
         if lower <= value <= upper:
             return value
 
-#gen total checkin service time
 def gen_checkin_service_time(rand, num_bags):
     boarding_pass_time = rand.exponential(scale=2.0)
 
@@ -107,6 +99,5 @@ def gen_checkin_service_time(rand, num_bags):
             + other_delay_time
     )
 
-#gen time in security line
 def gen_security_service_time(rand):
     return rand.exponential(scale=3.0)

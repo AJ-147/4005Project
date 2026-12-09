@@ -133,5 +133,44 @@ class TestProvincialFlightOutcomes(unittest.TestCase):
         self.assertEqual(self.sim.provincial_missed, 0)
 
 
+class TestCheckinCounterConfiguration(unittest.TestCase):
+
+    def test_custom_counter_counts_set_resources_and_staffing_cost(self):
+        sim = AirportSim(
+            seed=42,
+            business_checkin_counters=2,
+            commuter_checkin_counters=4
+        )
+
+        results = sim.get_results()
+
+        self.assertEqual(sim.business_checkin.capacity, 2)
+        self.assertEqual(sim.coach_checkin.capacity, 4)
+        self.assertEqual(
+            results["staffing_cost"],
+            Configuration.CHECKIN_AGENT_WAGE
+            * Configuration.SIMULATION_TIME / 60 * 6
+        )
+
+
+class TestPolicyConfiguration(unittest.TestCase):
+
+    def test_security_and_commuter_frequency_are_configurable(self):
+        sim = AirportSim(
+            seed=42,
+            business_security_lanes=2,
+            coach_security_lanes=3,
+            commuter_flight_interval=45
+        )
+
+        self.assertEqual(sim.business_security.capacity, 2)
+        self.assertEqual(sim.coach_security.capacity, 3)
+        self.assertEqual(sim.commuter_flight_interval, 45)
+
+        results = sim.get_results()
+        self.assertEqual(results["security_utilization"]["business"], 0)
+        self.assertEqual(results["security_utilization"]["coach"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
