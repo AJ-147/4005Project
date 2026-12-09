@@ -1,0 +1,140 @@
+
+# Airport Passenger Processing Simulation
+
+## Project Overview
+
+This project implements a discrete-event simulation (DES) of passenger processing at Smiths Falls / Montague Airport (SFMA).
+The simulation models passenger arrivals, check-in, security screening, and flight departures over a seven-day period.
+It is designed to evaluate airport resource utilization, passenger waiting times, flight outcomes, and operating profitability.
+
+The simulation is implemented in Python using SimPy and NumPy.
+
+## Simulation Duration
+
+- Simulation period: 7 days
+- Total simulation time: 10,080 minutes
+- Initial airport population: Empty
+
+## Passenger Types
+
+### Commuter Passengers
+
+- Arrive according to a Poisson arrival process.
+- Average arrival rate: 40 passengers per hour.
+- All commuter passengers use coach check-in and security.
+- Ticket price: $200.
+- Commuter flights depart hourly, beginning at 30 minutes past the start of the simulation.
+- Each commuter flight has 40 seats.
+- Passengers wait in a FIFO gate queue when they complete security.
+- Passengers who cannot board remain in the gate queue for subsequent flights.
+
+### Provincial Passengers
+
+Provincial passengers arrive before scheduled flights according to a truncated normal lead-time distribution.
+
+- Mean arrival lead time: 75 minutes.
+- Variance: 50 minutes squared.
+- Minimum lead time: 0 minutes.
+- Maximum lead time: 150 minutes.
+
+Provincial flights depart every six hours.
+
+Passenger occupancy is generated using binomial distributions:
+
+| Class | Seats | Occupancy Probability |
+|---|---:|---:|
+| Business | 40 | 0.75 |
+| Coach | 140 | 0.85 |
+
+Ticket prices:
+
+- Business: $1,000
+- Coach: $500
+
+Passengers must complete security by their scheduled departure to board.
+
+Passengers who miss their flight continue through the airport processing system. A full ticket refund is provided when their arrival lead time is at least 90 minutes.
+
+## Passenger Processing
+
+Passengers follow this general process:
+
+1. Passenger arrives at the airport.
+2. Passenger joins the appropriate check-in queue.
+3. Passenger receives check-in service.
+4. Passenger joins the appropriate security queue.
+5. Passenger completes security.
+6. Passenger proceeds to the gate or receives their provincial flight outcome.
+
+Check-in and security queues operate on a FIFO basis.
+
+### Check-in Service
+
+Check-in time consists of three independent components:
+
+- Boarding-pass processing: exponential distribution, mean 2 minutes.
+- Baggage processing: one exponential service time per checked bag, mean 1 minute per bag.
+- Other processing delays: exponential distribution, mean 3 minutes.
+
+### Security Service
+
+Security processing time follows an exponential distribution with a mean of 3 minutes.
+
+## Airport Resources
+
+Baseline staffing:
+
+| Resource | Capacity |
+|---|---:|
+| Business check-in counters | 1 |
+| Coach check-in counters | 3 |
+| Business security lanes | 1 |
+| Coach security lanes | 2 |
+
+Check-in agents are paid $35 per hour, including idle time.
+
+## Financial Model
+
+The simulation tracks:
+
+- Passenger ticket revenue.
+- Passenger refunds.
+- Commuter flight operating costs.
+- Provincial flight operating costs.
+- Check-in staffing costs.
+- Net profit.
+
+Net profit is calculated as:
+
+Ticket Revenue - Refunds - Flight Operating Costs - Staffing Costs
+
+## Performance Measures
+
+The simulation records:
+
+- Average check-in waiting time by passenger class.
+- Average security waiting time by passenger class.
+- Average commuter gate waiting time.
+- Average and maximum check-in queue lengths.
+- Average and maximum security queue lengths.
+- Check-in and security resource utilization.
+- Provincial passengers boarded and missed.
+- Commuter passengers boarded and left behind.
+- Ticket revenue, operating costs, refunds, and net profit.
+
+## Project Structure
+
+- `Configuration.py` - Simulation parameters and assumptions.
+- `Passenger.py` - Passenger class and random service-time generation.
+- `airport.py` - Airport simulation and passenger processing logic.
+- `main.py` - Runs the simulation and displays results.
+- `test_airport.py` - Automated tests for provincial flight outcomes.
+
+## Assumptions and Limitations
+
+- All passengers travel individually.
+- The airport begins with no passengers waiting.
+- Passenger arrivals and service times are generated using the specified probability distributions.
+- Passengers who miss provincial flights continue through check-in and security.
+- Provincial passengers are classified as boarded or missed at their scheduled flight departure.
+- The initial provincial flight may have passengers whose calculated arrival times fall before the simulation begins. These passengers are excluded because the simulation starts empty.

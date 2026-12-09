@@ -1,10 +1,10 @@
 #values for project
 # Simulation settings
-SIMULATION_DAYS = 7
+SIMULATION_DAYS = 7  #given
 MINUTES_PER_HOUR = 60
 HOURS_PER_DAY = 24
 
-SIMULATION_TIME = SIMULATION_DAYS * HOURS_PER_DAY * MINUTES_PER_HOUR
+SIMULATION_TIME = SIMULATION_DAYS * HOURS_PER_DAY * MINUTES_PER_HOUR  #total minutes
 
 # Passenger arrival rates
 COMMUTER_ARRIVAL_RATE = 40  # passengers per hour

@@ -14,7 +14,7 @@ from Passenger import (
 
 class AirportSim:
 
-    def __init__(self, seed=42):
+    def __init__(self, seed=Configuration.RANDOM_SEED):
 
         # Simulation environment
         self.env = simpy.Environment()
@@ -121,11 +121,12 @@ class AirportSim:
             "security": {"business": 0, "coach": 0}
         }
 
-        #testing where prov passengers go
+        #track where prov passengers go
         self.provincial_generated = 0
         self.provincial_arrived = 0
         self.provincial_completed = 0
-
+        # Track provincial passengers by their scheduled flight
+        self.provincial_passengers_by_flight = {}
 
     def new_passenger_id(self):
 
@@ -253,27 +254,11 @@ class AirportSim:
         #station 3: gate
 
         if passenger.passenger_type == "provincial":
-
+            # Passenger has finished check-in and security. Their boarding outcome was already determined at departure.
             self.provincial_completed += 1
-            if passenger.security_end <= passenger.flight_departure:
-
-                passenger.boarded = True
-                self.provincial_boarded += 1
-
-            else:
-
-                passenger.missed_flight = True
-                self.provincial_missed += 1
-
-                if passenger.lead_time >= Configuration.REFUND_LEAD_TIME:
-
-                    passenger.refund = passenger.ticket_price
-                    self.refunds += passenger.refund
 
         else:
-
             passenger.gate_arrival = self.env.now
-
             self.commuter_gate_queue.append(passenger)
 
     # -------------------------------------------------------------
@@ -340,6 +325,12 @@ class AirportSim:
         self.provincial_generated += 1
         self.provincial_arrived += 1
 
+        # Registering passenger with their scheduled flight
+        if departure_time not in self.provincial_passengers_by_flight:
+            self.provincial_passengers_by_flight[departure_time] = []
+
+        self.provincial_passengers_by_flight[departure_time].append(passenger)
+
         self.ticket_revenue += passenger.ticket_price
         self.env.process(self.process_passenger(passenger))
 
@@ -391,9 +382,9 @@ class AirportSim:
             )
 
             self.gen_provincial_flight(departure_time)
+            self.env.process(self.provincial_flight_departure(departure_time))
 
             departure_time += Configuration.PROVINCIAL_FLIGHT_INTERVAL
-
 
     # ----------------------------------------------------------------------
     #commuter flight departures
@@ -554,3 +545,43 @@ class AirportSim:
 
 
         }
+
+    #bording decision based on passenger security completion time
+    def finalize_provincial_flight(self, departure_time):
+        passengers = self.provincial_passengers_by_flight.get(
+            departure_time, []
+        )
+
+        for passenger in passengers:
+
+            # Prevent passengers from being counted more than once
+            if passenger.boarded or passenger.missed_flight:
+                continue
+
+            # Passengers who completed security by departure can board
+            if (
+                    passenger.security_end is not None
+                    and passenger.security_end <= departure_time
+            ):
+
+                passenger.boarded = True
+                self.provincial_boarded += 1
+
+            else:
+
+                passenger.missed_flight = True
+                self.provincial_missed += 1
+
+                # Apply refund rule
+                if passenger.lead_time >= Configuration.REFUND_LEAD_TIME:
+
+                    passenger.refund = passenger.ticket_price
+                    self.refunds += passenger.refund
+
+    #
+    def provincial_flight_departure(self, departure_time):
+        # Small delay allows security completions at the exact departure timestamp to be recorded first.
+        yield self.env.timeout(departure_time - self.env.now + 0.000001)
+        self.finalize_provincial_flight(departure_time)
+
+

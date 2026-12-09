@@ -3,11 +3,12 @@
 from Airport import AirportSim
 
 import numpy as np
+import Configuration
 
 
 def main():
 
-    sim = AirportSim(seed=42)
+    sim = AirportSim(seed=Configuration.RANDOM_SEED)
 
     results = sim.run()
 
