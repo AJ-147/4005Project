@@ -27,6 +27,14 @@ value. Allocation ranges are decimal shares (for example, `0.2` means 20%).
 Each run is saved as its own JSON file, with a combined CSV summary and policy
 comparison graph in a new `policy_experiment_results` folder.
 
+For the Phase 3 and Phase 4 study, run `python Phase3Phase4.py`. The script
+uses independent controlled seeds, performs a 10-replication pilot, selects a
+final replication count from confidence-interval precision, evaluates the
+baseline and three check-in policies, and performs a low/baseline/high demand
+sensitivity analysis. It writes replication-level CSV output, summary
+statistics with 95% confidence intervals, policy and sensitivity figures, and
+a report-ready Markdown file in a timestamped `phase3_phase4_results` folder.
+
 ## Simulation Duration
 
 - Simulation period: 7 days
@@ -144,6 +152,8 @@ The simulation records:
 
 - `Configuration.py` - Simulation parameters and assumptions.
 - `PolicyExperiment.py` - Configurable multi-run policy experiment.
+- `Phase3Phase4.py` - Verification, baseline, alternative-policy, and
+  sensitivity analysis.
 - `Passenger.py` - Passenger class and random service-time generation.
 - `Airport.py` - Airport simulation and passenger processing logic.
 - `Main.py` - Runs the counter experiment and plots ticket revenue.

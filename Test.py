@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from Airport import AirportSim
 import Configuration
+from PolicyExperiment import average_wait_time
 
 class TestProvincialFlightOutcomes(unittest.TestCase):
 
@@ -170,6 +171,92 @@ class TestPolicyConfiguration(unittest.TestCase):
         results = sim.get_results()
         self.assertEqual(results["security_utilization"]["business"], 0)
         self.assertEqual(results["security_utilization"]["coach"], 0)
+
+
+class TestDemandConfiguration(unittest.TestCase):
+
+    def test_commuter_arrival_rate_is_configurable(self):
+        sim = AirportSim(
+            seed=42,
+            commuter_arrival_rate=50
+        )
+
+        self.assertEqual(sim.commuter_arrival_rate, 50)
+        self.assertEqual(sim.commuter_mean_interarrival, 60 / 50)
+
+
+class TestExperimentWaitMetric(unittest.TestCase):
+
+    def test_average_wait_time_combines_all_wait_observations(self):
+        results = {
+            "checkin_waits": {
+                "business": [1, 3],
+                "coach": [5]
+            },
+            "security_waits": {
+                "business": [7],
+                "coach": [9]
+            },
+            "commuter_gate_waits": [11]
+        }
+
+        self.assertEqual(average_wait_time(results), 6)
+
+
+class TestVerificationEvidence(unittest.TestCase):
+
+    def test_passenger_conservation(self):
+        sim = AirportSim(seed=42)
+        results = sim.run()
+
+        self.assertEqual(
+            results["provincial_generated"],
+            results["provincial_arrived"]
+        )
+        self.assertEqual(
+            results["provincial_boarded"]
+            + results["provincial_missed"],
+            results["provincial_arrived"]
+        )
+
+    def test_resource_state_consistency(self):
+        sim = AirportSim(seed=42)
+        sim.run()
+
+        self.assertLessEqual(
+            sim.business_checkin.count,
+            sim.business_checkin.capacity
+        )
+        self.assertLessEqual(
+            sim.coach_checkin.count,
+            sim.coach_checkin.capacity
+        )
+        self.assertLessEqual(
+            sim.business_security.count,
+            sim.business_security.capacity
+        )
+        self.assertLessEqual(
+            sim.coach_security.count,
+            sim.coach_security.capacity
+        )
+
+    def test_higher_checkin_capacity_reduces_wait(self):
+        low_capacity = AirportSim(
+            seed=42,
+            commuter_checkin_counters=1
+        ).run()
+        high_capacity = AirportSim(
+            seed=42,
+            commuter_checkin_counters=5
+        ).run()
+
+        low_capacity_wait = average_wait_time(low_capacity)
+        high_capacity_wait = average_wait_time(high_capacity)
+
+        self.assertGreater(
+            low_capacity_wait,
+            high_capacity_wait
+        )
 
 
 if __name__ == "__main__":

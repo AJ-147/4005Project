@@ -19,7 +19,8 @@ class AirportSim:
             commuter_checkin_counters=Configuration.COACH_CHECKIN_COUNTERS,
             business_security_lanes=Configuration.BUSINESS_SECURITY_LANES,
             coach_security_lanes=Configuration.COACH_SECURITY_LANES,
-            commuter_flight_interval=Configuration.COMMUTER_FLIGHT_INTERVAL
+            commuter_flight_interval=Configuration.COMMUTER_FLIGHT_INTERVAL,
+            commuter_arrival_rate=Configuration.COMMUTER_ARRIVAL_RATE
     ):
 
         self.env = simpy.Environment()
@@ -31,6 +32,10 @@ class AirportSim:
         self.business_security_lanes = business_security_lanes
         self.coach_security_lanes = coach_security_lanes
         self.commuter_flight_interval = commuter_flight_interval
+        if commuter_arrival_rate <= 0:
+            raise ValueError("Commuter arrival rate must be positive.")
+        self.commuter_arrival_rate = commuter_arrival_rate
+        self.commuter_mean_interarrival = 60 / commuter_arrival_rate
 
         self.next_passenger_id = 1
 
@@ -256,7 +261,7 @@ class AirportSim:
         while self.env.now < Configuration.SIMULATION_TIME:
 
             interarrival_time = self.rand.exponential(
-                scale=Configuration.COMMUTER_MEAN_INTERARRIVAL
+                scale=self.commuter_mean_interarrival
             )
 
             yield self.env.timeout(interarrival_time)

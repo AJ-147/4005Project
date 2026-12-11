@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import statistics
+from time import perf_counter
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -93,6 +94,15 @@ def average(values):
     return statistics.fmean(values) if values else 0.0
 
 
+def average_wait_time(results):
+    waits = []
+    for passenger_class in ["business", "coach"]:
+        waits.extend(results["checkin_waits"][passenger_class])
+        waits.extend(results["security_waits"][passenger_class])
+    waits.extend(results["commuter_gate_waits"])
+    return average(waits)
+
+
 def json_default(value):
     if isinstance(value, np.generic):
         return value.item()
@@ -124,6 +134,7 @@ def create_summary_row(run_number, seed, scenario, results):
         "average_commuter_gate_wait": average(
             results["commuter_gate_waits"]
         ),
+        "average_wait_time": average_wait_time(results),
         "business_checkin_utilization":
             results["checkin_utilization"]["business"],
         "commuter_checkin_utilization":
@@ -225,13 +236,9 @@ def print_policy_settings(scenario, indent="  "):
         f"{scenario['commuter_flight_interval_minutes']} minutes "
         f"({scenario['commuter_flights_per_hour']:.2f} flights/hour)"
     )
-    print(
-        f"{indent}Commuter seats per flight: "
-        f"{scenario['commuter_seats_per_flight']} (unchanged)"
-    )
 
 
-def plot_results(summary_rows, output_path):
+def plot_results(summary_rows, output_path, metric, metric_label, title):
     plots = [
         (
             "checkin_agent_total",
@@ -259,14 +266,14 @@ def plot_results(summary_rows, output_path):
     for axis, (key, label) in zip(axes.flat, plots):
         axis.scatter(
             [row[key] for row in summary_rows],
-            [row["net_profit"] for row in summary_rows]
+            [row[metric] for row in summary_rows]
         )
         axis.set_xlabel(label)
-        axis.set_ylabel("Net profit ($)")
+        axis.set_ylabel(metric_label)
         axis.grid(True, alpha=0.3)
 
     axes.flat[-1].set_visible(False)
-    figure.suptitle("Simulation net profit by policy setting")
+    figure.suptitle(title)
     figure.tight_layout()
     figure.savefig(output_path, dpi=150)
     plt.close(figure)
@@ -275,6 +282,7 @@ def plot_results(summary_rows, output_path):
 def run_experiment():
     validate_settings()
 
+    experiment_started = perf_counter()
     randomizer = np.random.default_rng(RANDOM_SEED)
     run_directory = OUTPUT_ROOT / datetime.now().strftime(
         "%Y%m%d_%H%M%S_%f"
@@ -324,8 +332,7 @@ def run_experiment():
             "business_security_share_percent":
                 100 * business_security / security_total,
             "commuter_flight_interval_minutes": commuter_flight_interval,
-            "commuter_flights_per_hour": 60 / commuter_flight_interval,
-            "commuter_seats_per_flight": Configuration.COMMUTER_SEATS
+            "commuter_flights_per_hour": 60 / commuter_flight_interval
         }
 
         simulation = AirportSim(
@@ -336,10 +343,14 @@ def run_experiment():
             coach_security_lanes=commuter_security,
             commuter_flight_interval=commuter_flight_interval
         )
+        run_started = perf_counter()
         results = simulation.run()
+        runtime_seconds = perf_counter() - run_started
         detailed_result = {
             "run": run_number,
             "seed": seed,
+            "runtime_seconds": runtime_seconds,
+            "average_wait_time": average_wait_time(results),
             "policy_settings": scenario,
             "results": results
         }
@@ -355,11 +366,21 @@ def run_experiment():
             )
 
         summary_rows.append(
-            create_summary_row(run_number, seed, scenario, results)
+            {
+                **create_summary_row(
+                    run_number,
+                    seed,
+                    scenario,
+                    results
+                ),
+                "runtime_seconds": runtime_seconds
+            }
         )
         print(
             f"Run {run_number}/{SIMULATION_RUNS}: "
-            f"net profit=${results['net_profit']:,.2f}"
+            f"net profit=${results['net_profit']:,.2f}, "
+            f"average wait={average_wait_time(results):,.2f} minutes, "
+            f"run time={runtime_seconds:.3f} seconds"
         )
         changes = changed_policy_settings(scenario)
         if changes:
@@ -374,8 +395,23 @@ def run_experiment():
         writer.writeheader()
         writer.writerows(summary_rows)
 
-    graph_path = run_directory / "policy_comparison.png"
-    plot_results(summary_rows, graph_path)
+    profit_graph_path = run_directory / "policy_comparison.png"
+    plot_results(
+        summary_rows,
+        profit_graph_path,
+        "net_profit",
+        "Net profit ($)",
+        "Simulation net profit by policy setting"
+    )
+
+    wait_graph_path = run_directory / "policy_wait_time_comparison.png"
+    plot_results(
+        summary_rows,
+        wait_graph_path,
+        "average_wait_time",
+        "Average wait time (minutes)",
+        "Simulation wait time by policy setting"
+    )
 
     best_run = max(detailed_results, key=lambda run: run["results"]["net_profit"])
     print(
@@ -391,8 +427,32 @@ def run_experiment():
         + ("; ".join(winning_changes) if winning_changes else "none")
     )
 
+    best_wait_run = min(
+        detailed_results,
+        key=lambda run: run["average_wait_time"]
+    )
+    print(
+        f"\nLowest average wait time: Run {best_wait_run['run']} "
+        f"with {best_wait_run['average_wait_time']:,.2f} minutes"
+    )
+    print("Lowest-wait policy settings:")
+    print_policy_settings(best_wait_run["policy_settings"])
+    best_wait_changes = changed_policy_settings(
+        best_wait_run["policy_settings"]
+    )
+    print(
+        "  Changed from baseline: "
+        + ("; ".join(best_wait_changes) if best_wait_changes else "none")
+    )
+
+    total_runtime_seconds = perf_counter() - experiment_started
+    print(
+        f"\nTotal experiment run time: "
+        f"{total_runtime_seconds:.3f} seconds"
+    )
     print(f"\nDetailed results and summary: {run_directory}")
-    print(f"Policy comparison graph: {graph_path}")
+    print(f"Profit comparison graph: {profit_graph_path}")
+    print(f"Wait-time comparison graph: {wait_graph_path}")
     return detailed_results
 
 
